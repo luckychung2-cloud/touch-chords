@@ -10,4 +10,17 @@ header button,.intro,footer{display:none}
 #status{position:absolute;bottom:54px;left:12px;right:12px;font-size:12px;pointer-events:none}
 #launch{position:absolute;inset:0;width:100%;height:100%;background:#ffffff65;border:0;border-radius:0;box-shadow:none;font-size:26px;z-index:5}
 @media(max-height:450px){h1{font-size:22px}header{padding-bottom:6px}main{gap:6px}.readout strong{font-size:52px}#tilt{width:100px!important;height:100px!important}}
-</style><main><header><h1>Lucky Chung<br>Touch Chords.</h1><button id="full">全屏</button></header><p class="intro">● 手指即乐器。左右换和弦，上下塑造哇音。</p><section class="pad" id="pad" aria-label="和弦触控演奏区"><div class="columns" id="columns"></div><div class="readout"><span>TOUCH / HOLD / MOVE</span><strong id="name">C</strong><span id="wah">WAH 50%</span></div><div class="dot" id="dot"></div></section><p id="status" role="status">先开启声音，再按住蓝色区域演奏。横屏体验更佳。</p><footer><button id="start">开启声音</button><label class="volume">音量<input id="volume" aria-label="音量" type="range" min="-40" max="-8" value="-18"></label><span style="font-size:12px">150 BPM · 8拍<br>全鼓组 v2</span></footer></main><script src="https://cdn.jsdelivr.net/npm/tone@14.9.17/build/Tone.js"></script><script src="app.js?v=immersive-v3"></script></html>
+
+/* Edge-to-edge performance surface */
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#b9d8f5}
+main{position:fixed;inset:0;width:100%;height:100dvh;padding:0!important;gap:0!important}
+.pad{position:absolute;inset:0;width:100%;height:100%;min-height:0;border:0}
+header{position:absolute;top:max(16px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));z-index:6;border:0;padding:0!important;background:transparent;pointer-events:none}
+h1{font-size:clamp(25px,4vw,44px);line-height:.98}
+.readout{top:calc(max(16px,env(safe-area-inset-top)) + 100px);left:max(16px,env(safe-area-inset-left))}
+.readout>span:first-child{display:none}
+#tilt{top:max(16px,env(safe-area-inset-top))!important;right:max(12px,env(safe-area-inset-right))!important;width:100px!important;height:100px!important}
+#status{display:none!important}
+.chord{padding-bottom:max(20px,env(safe-area-inset-bottom))}
+@media(max-height:450px){h1{font-size:24px}.readout{top:80px}.readout strong{font-size:46px}}
+</style><main><header><h1>Lucky Chung<br>Touch Chords.</h1><button id="full">全屏</button></header><p class="intro">● 手指即乐器。左右换和弦，上下塑造哇音。</p><section class="pad" id="pad" aria-label="和弦触控演奏区"><div class="columns" id="columns"></div><div class="readout"><span>TOUCH / HOLD / MOVE</span><strong id="name">C</strong><span id="wah">WAH 50%</span></div><div class="dot" id="dot"></div></section><p id="status" role="status">先开启声音，再按住蓝色区域演奏。横屏体验更佳。</p><footer><button id="start">开启声音</button><label class="volume">音量<input id="volume" aria-label="音量" type="range" min="-40" max="-8" value="-18"></label><span style="font-size:12px">150 BPM · 8拍<br>全鼓组 v2</span></footer></main><script src="https://cdn.jsdelivr.net/npm/tone@14.9.17/build/Tone.js"></script><script src="app.js?v=edge-v4"></script></html>
