@@ -1,8 +1,8 @@
 const chords=[['E♭m9',['Eb3','Gb3','Bb3','Db4','F4']],['G♭/A♭',['Ab2','Gb3','Bb3','Db4']],['A♭/B♭',['Bb2','Ab3','C4','Eb4']],['B♭',['Bb2','F3','Bb3','D4']],['B/D♭',['Db3','B3','Eb4','Gb4']],['A♭',['Ab2','Eb3','Ab3','C4']],['G♭',['Gb2','Db3','Gb3','Bb3']]];
 const $=id=>document.getElementById(id),pad=$('pad');let synth,filter,gain,guitarGate,pickNoise,ready=false,pointer=null,current=-1;
 chords.forEach(([name])=>{const el=document.createElement('div');el.className='chord';el.textContent=name;$('columns').append(el)});
-$('start').onclick=async()=>{try{if(!window.Tone)throw Error('音频库加载失败，请检查网络后刷新。');await Tone.start();if(!synth){const limiter=new Tone.Limiter(-3).toDestination();gain=new Tone.Volume(+$('volume').value).connect(limiter);filter=new Tone.Filter({frequency:900,type:'lowpass',Q:4,rolloff:-24}).connect(gain);guitarGate=new Tone.Gain(1).connect(filter);const body=new Tone.Filter({frequency:180,type:'highpass'}).connect(guitarGate);synth=new Tone.PolySynth(Tone.Synth,{oscillator:{type:'custom',partials:[1,.65,.32,.18,.12,.07]},envelope:{attack:.0015,decay:.16,sustain:0,release:.045},volume:-3}).connect(body);const pickFilter=new Tone.Filter(2400,'highpass').connect(guitarGate);pickNoise=new Tone.NoiseSynth({noise:{type:'white'},envelope:{attack:.001,decay:.018,sustain:0,release:.012},volume:-30}).connect(pickFilter);}ready=true;$('start').textContent='声音已开启';$('status').textContent='按住演奏 · 松手停止 · 向上增加哇音';}catch(e){$('status').textContent=e.message;}};
-function move(e){const r=pad.getBoundingClientRect(),x=Math.max(0,Math.min(r.width,e.clientX-r.left)),y=Math.max(0,Math.min(r.height,e.clientY-r.top)),i=Math.min(6,Math.floor(x/r.width*7)),w=1-y/r.height;filter.frequency.rampTo(220*Math.pow(16,w),.04);filter.Q.rampTo(1+w*7,.04);if(i!==current){synth.releaseAll();strumChord(chords[i][1]);current=i;}[...$('columns').children].forEach((el,n)=>el.classList.toggle('active',n===i));$('name').textContent=chords[i][0];$('wah').textContent=`WAH ${Math.round(w*100)}%`;$('dot').style.cssText=`display:block;left:${x}px;top:${y}px`;}
+$('start').onclick=async()=>{try{if(!window.Tone)throw Error('音频库加载失败，请检查网络后刷新。');await Tone.start();if(!synth){const limiter=new Tone.Limiter(-3).toDestination();gain=new Tone.Volume(+$('volume').value).connect(limiter);filter=new Tone.Filter({frequency:900,type:'lowpass',Q:4,rolloff:-24}).connect(gain);guitarGate=new Tone.Gain(1).connect(filter);const body=new Tone.Filter({frequency:180,type:'highpass'}).connect(guitarGate);synth=new Tone.PolySynth(Tone.Synth,{oscillator:{type:'custom',partials:[1,.65,.32,.18,.12,.07]},envelope:{attack:.0015,decay:.065,sustain:0,release:.018},volume:-3}).connect(body);const pickFilter=new Tone.Filter(2400,'highpass').connect(guitarGate);pickNoise=new Tone.NoiseSynth({noise:{type:'white'},envelope:{attack:.001,decay:.018,sustain:0,release:.012},volume:-30}).connect(pickFilter);}ready=true;$('start').textContent='声音已开启';$('status').textContent='按住演奏 · 松手停止 · 向上增加哇音';}catch(e){$('status').textContent=e.message;}};
+function move(e){const r=pad.getBoundingClientRect(),x=Math.max(0,Math.min(r.width,e.clientX-r.left)),y=Math.max(0,Math.min(r.height,e.clientY-r.top)),i=Math.min(6,Math.floor(x/r.width*7)),w=1-y/r.height;filter.frequency.rampTo(220*Math.pow(16,w),.04);filter.Q.rampTo(1+w*7,.04);if(i!==current){synth.releaseAll();if(current<0)strumChord(chords[i][1]);current=i;}[...$('columns').children].forEach((el,n)=>el.classList.toggle('active',n===i));$('name').textContent=chords[i][0];$('wah').textContent=`WAH ${Math.round(w*100)}%`;$('dot').style.cssText=`display:block;left:${x}px;top:${y}px`;}
 pad.onpointerdown=e=>{if(!ready){$('status').textContent='请先点击「开启声音」。';return}if(pointer!==null)return;pointer=e.pointerId;pad.setPointerCapture(pointer);move(e)};pad.onpointermove=e=>{if(e.pointerId===pointer)move(e)};
 function stop(){guitarGate?.gain.rampTo(0,.015);synth?.releaseAll();pointer=null;current=-1;$('dot').style.display='none';[...$('columns').children].forEach(el=>el.classList.remove('active'));}pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=stop;window.onblur=stop;document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});$('volume').oninput=e=>gain?.volume.rampTo(+e.target.value,.05);
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else $('status').textContent='iPhone：在 Safari 分享菜单中选择「添加到主屏幕」，再从主屏幕打开。';}catch{$('status').textContent='请使用 Safari 分享菜单「添加到主屏幕」后打开，或横屏演奏。'}};
@@ -71,11 +71,41 @@ launch.onclick=async()=>{
 
 $('name').textContent=chords[0][0];
 
-function strumChord(notes){
- const t=Tone.now()+.008;
+function strumChord(notes,when,up=false){
+ const t=when??(Tone.now()+.008);
  guitarGate.gain.cancelScheduledValues(Tone.now());
  guitarGate.gain.setValueAtTime(1,t);
- const voiced=notes.map(n=>{let midi=Tone.Frequency(n).toMidi();while(midi<55)midi+=12;return midi;}).sort((a,b)=>a-b);
- voiced.forEach((midi,i)=>synth.triggerAttackRelease(Tone.Frequency(midi,'midi').toNote(),.19,t+i*.007,.65-i*.045));
+ let voiced=notes.map(n=>{let midi=Tone.Frequency(n).toMidi();while(midi<55)midi+=12;return midi;}).sort((a,b)=>a-b);
+ if(up)voiced.reverse();
+ voiced.forEach((midi,i)=>synth.triggerAttackRelease(Tone.Frequency(midi,'midi').toNote(),.045,t+i*.004,.65-i*.045));
  pickNoise.triggerAttackRelease(.018,t,.45);
 }
+
+// One-bar sixteenth-note guitar pattern: pitched chops and dead-string strokes.
+// The reference's tied accent is shortened slightly to retain the requested dry feel.
+const guitarPattern=['chord',null,'chord',null,'mute','chord','mute','mute','chord',null,null,null,null,'mute','mute',null];
+let guitarLoop=null,guitarStep=0;
+function startGuitarRhythm(){
+ if(!guitarLoop){
+  guitarLoop=new Tone.Loop(time=>{
+   if(pointer===null||current<0)return;
+   const hit=guitarPattern[guitarStep];
+   if(hit==='chord')strumChord(chords[current][1],time,guitarStep%2===1);
+   if(hit==='mute'){
+    guitarGate.gain.setValueAtTime(1,time);
+    pickNoise.triggerAttackRelease(.025,time,.95);
+   }
+   guitarStep=(guitarStep+1)%16;
+  },'16n');
+ }
+ Tone.Transport.bpm.value=114;
+ if(Tone.Transport.state!=='started')Tone.Transport.start();
+ guitarStep=1;
+ guitarLoop.stop();
+ guitarLoop.start(Tone.Transport.seconds+Tone.Time('16n').toSeconds());
+}
+function stopGuitarRhythm(){guitarLoop?.stop();guitarStep=0;guitarGate?.gain.rampTo(0,.008);}
+pad.addEventListener('pointerdown',e=>{if(ready&&pointer===e.pointerId)startGuitarRhythm()});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(event,stopGuitarRhythm);
+window.addEventListener('blur',stopGuitarRhythm);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopGuitarRhythm()});
