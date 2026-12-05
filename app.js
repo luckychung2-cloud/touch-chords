@@ -44,3 +44,25 @@ tilt.innerHTML='<svg viewBox="0 0 120 120" width="100%" height="100%" aria-label
 pad.append(tilt);const tiltText=document.createElement('span');tiltText.id='tilt-text';tiltText.style.cssText='font-size:14px';motionBar.append(tiltText);
 function renderTilt(){if(!$('tilt-ball'))return;const x=enabled?smoothX:0,y=enabled?smoothY:0,scale=48/Math.max(18,Math.hypot(x,y));$('tilt-ball').setAttribute('cx',60+x*scale);$('tilt-ball').setAttribute('cy',60+y*scale);$('tilt-ball').setAttribute('fill',enabled&&pointer!==null&&corner>=0?'#ff7851':'#259fe9');$('tilt-text').textContent=!enabled?'倾斜仪未开启':!baseline?'按下设定中心':`X ${Math.round(x)}° / Y ${Math.round(y)}°`;}
 renderTilt();
+
+motionBar.style.display='none';
+pad.append($('status'));
+$('status').textContent='轻触开始 · 允许运动访问后即可倾斜演奏';
+const launch=document.createElement('button');
+launch.textContent='轻触开始';launch.id='launch';pad.append(launch);
+launch.onclick=async()=>{
+ launch.disabled=true;
+ try{
+ const permission=typeof window.DeviceOrientationEvent?.requestPermission==='function'
+ ? DeviceOrientationEvent.requestPermission().catch(()=> 'denied')
+ : Promise.resolve(window.DeviceOrientationEvent?'granted':'unavailable');
+ const audioStart=$('start').onclick();
+ if(document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});
+ await audioStart;
+ if(!ready)throw Error($('status').textContent);
+ const result=await permission;
+ if(result==='granted'){initDrums();enabled=true;baseline=null;lastOrientation=null;smoothX=smoothY=0;}
+ $('status').textContent=result==='granted'?'150 BPM · 8拍 · 按下校准，倾斜切换鼓点':'150 BPM · 8拍 · 运动权限不可用，仍可触控和弦';
+ launch.remove();
+ }catch(e){$('status').textContent=e.message;launch.disabled=false;launch.textContent='轻触重试';}
+};
