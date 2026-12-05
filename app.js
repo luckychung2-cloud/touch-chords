@@ -1,4 +1,4 @@
-const chords=[['C',['C3','G3','C4','E4','G4']],['Cm',['C3','G3','C4','Eb4','G4']],['Cmaj7',['C3','G3','B3','E4','G4']],['Cm7',['C3','G3','Bb3','Eb4','G4']],['C7',['C3','G3','Bb3','E4','G4']],['Cm7♭5',['C3','Gb3','Bb3','Eb4']],['Cdim7',['C3','Gb3','A3','Eb4']]];
+const chords=[['E♭m9',['Eb3','Gb3','Bb3','Db4','F4']],['G♭/A♭',['Ab2','Gb3','Bb3','Db4']],['A♭/B♭',['Bb2','Ab3','C4','Eb4']],['B♭',['Bb2','F3','Bb3','D4']],['B/D♭',['Db3','B3','Eb4','Gb4']],['A♭',['Ab2','Eb3','Ab3','C4']],['G♭',['Gb2','Db3','Gb3','Bb3']]];
 const $=id=>document.getElementById(id),pad=$('pad');let synth,filter,gain,ready=false,pointer=null,current=-1;
 chords.forEach(([name])=>{const el=document.createElement('div');el.className='chord';el.textContent=name;$('columns').append(el)});
 $('start').onclick=async()=>{try{if(!window.Tone)throw Error('音频库加载失败，请检查网络后刷新。');await Tone.start();if(!synth){const limiter=new Tone.Limiter(-3).toDestination();gain=new Tone.Volume(+$('volume').value).connect(limiter);filter=new Tone.Filter({frequency:900,type:'lowpass',Q:4,rolloff:-24}).connect(gain);synth=new Tone.PolySynth(Tone.Synth,{oscillator:{type:'sawtooth'},envelope:{attack:.035,decay:.2,sustain:.65,release:.15}}).connect(filter);}ready=true;$('start').textContent='声音已开启';$('status').textContent='按住演奏 · 松手停止 · 向上增加哇音';}catch(e){$('status').textContent=e.message;}};
@@ -8,15 +8,17 @@ function stop(){synth?.releaseAll();pointer=null;current=-1;$('dot').style.displ
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else $('status').textContent='iPhone：在 Safari 分享菜单中选择「添加到主屏幕」，再从主屏幕打开。';}catch{$('status').textContent='请使用 Safari 分享菜单「添加到主屏幕」后打开，或横屏演奏。'}};
 
 // Four-corner funk sequencer, gated by the existing touch gesture.
-const motionBar=document.createElement('div');motionBar.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap';motionBar.innerHTML='<button id="motion">开启倾斜鼓机</button><button id="calibrate">校准中心</button><span id="groove" role="status">150 BPM · 8拍 · 16分 · 按住并倾斜</span>';pad.before(motionBar);
+const motionBar=document.createElement('div');motionBar.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap';motionBar.innerHTML='<button id="motion">开启倾斜鼓机</button><button id="calibrate">校准中心</button><span id="groove" role="status">114 BPM · 8拍 · 16分 · 按住并倾斜</span>';pad.before(motionBar);
 const patterns=[{name:'左上 · Pocket',k:[0,6,10],s:[4,12],h:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]},{name:'右上 · Syncopated',k:[0,3,7,10,14],s:[4,12],h:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]},{name:'左下 · Ghost Funk',k:[0,6,8,11],s:[4,12],ghost:[3,7,10,15],h:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]},{name:'右下 · Broken Funk',k:[0,5,8,14],s:[4,11,12],h:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]}];
 // Two bars of 4/4: 32 sixteenth-note steps, with all nine kit voices.
 patterns.forEach((p,i)=>{
- p.k=[...p.k,...p.k.map(n=>n+16)];p.s=[...p.s,...p.s.map(n=>n+16)];
- p.ghost=(p.ghost||[]).flatMap(n=>[n,n+16]);
- p.open=[6+i*2,22+i];p.crash=[0];p.ride=[16,18,20,24,26];
- p.high=[27];p.mid=[29];p.low=[30,31];
+ p.name=['左上 · Main','右上 · Open','左下 · Light','右下 · Fill'][i];
+ p.k=[0,4,8,12,16,20,24,28];
+ p.s=[4,12,20,28];p.ghost=i===2?[11,27]:[];
+ p.open=i===1?[6,14,22,30]:[14,30];
  p.h=Array.from({length:32},(_,n)=>n).filter(n=>!p.open.includes(n));
+ p.crash=i===3?[0]:[];p.ride=[];
+ p.high=i===3?[27]:[];p.mid=i===3?[29]:[];p.low=i===3?[30,31]:[];
 });
 
 let enabled=false,baseline=null,lastOrientation=null,corner=-1,smoothX=0,smoothY=0,drumBus,kick,snare,hat,openHat,crash,ride,toms,step=0,loop;
@@ -25,12 +27,12 @@ function initDrums(){if(drumBus)return;drumBus=new Tone.Gain(0).connect(gain);ki
 crash=new Tone.MetalSynth({frequency:180,envelope:{attack:.001,decay:1.1,release:.1},harmonicity:5.1,modulationIndex:32,resonance:3500,octaves:1.5,volume:-24}).connect(drumBus);
 ride=new Tone.MetalSynth({frequency:320,envelope:{attack:.001,decay:.25,release:.05},harmonicity:3.1,modulationIndex:16,resonance:5000,octaves:1,volume:-26}).connect(drumBus);
 toms=['G3','D3','A2'].map(()=>new Tone.MembraneSynth({pitchDecay:.02,octaves:2,envelope:{attack:.001,decay:.18,sustain:0,release:.1},volume:-12}).connect(drumBus));
-Tone.Transport.bpm.value=150;loop=new Tone.Loop(time=>{const p=patterns[corner];if(enabled&&pointer!==null&&p){if(p.k.includes(step))kick.triggerAttackRelease('C1','32n',time,.9);if(p.s.includes(step))snare.triggerAttackRelease('32n',time,.8);else if(p.ghost?.includes(step))snare.triggerAttackRelease('32n',time,.22);if(p.h.includes(step)){openHat.triggerRelease(time);hat.triggerAttackRelease('64n',time,step%2?.45:.7);}
+Tone.Transport.bpm.value=114;loop=new Tone.Loop(time=>{const p=patterns[corner];if(enabled&&pointer!==null&&p){if(p.k.includes(step))kick.triggerAttackRelease('C1','32n',time,.9);if(p.s.includes(step))snare.triggerAttackRelease('32n',time,.8);else if(p.ghost?.includes(step))snare.triggerAttackRelease('32n',time,.22);if(p.h.includes(step)){openHat.triggerRelease(time);hat.triggerAttackRelease('64n',time,step%2?.45:.7);}
 if(p.open.includes(step))openHat.triggerAttackRelease('16n',time,.7);
 if(p.crash.includes(step))crash.triggerAttackRelease('C4','16n',time,.65);
 if(p.ride.includes(step))ride.triggerAttackRelease('E4','32n',time,.5);
 ['high','mid','low'].forEach((key,i)=>{if(p[key].includes(step))toms[i].triggerAttackRelease(['G3','D3','A2'][i],'16n',time,.7)});}step=(step+1)%32;},'16n').start(0);Tone.Transport.start();}
-function gateDrums(){renderTilt();drumBus?.gain.rampTo(enabled&&pointer!==null&&corner>=0?1:0,.015);$('groove').textContent=corner<0?'150 BPM · 8拍 · 16分 · 中心静音':`150 BPM · 8拍 · 16分 · ${patterns[corner].name}${pointer===null?' · 按住播放':''}`;}
+function gateDrums(){renderTilt();drumBus?.gain.rampTo(enabled&&pointer!==null&&corner>=0?1:0,.015);$('groove').textContent=corner<0?'114 BPM · 8拍 · 16分 · 中心静音':`114 BPM · 8拍 · 16分 · ${patterns[corner].name}${pointer===null?' · 按住播放':''}`;}
 function orient(e){if(!enabled||e.beta===null||e.gamma===null)return;lastOrientation={beta:e.beta,gamma:e.gamma};if(!baseline){if(pointer===null){renderTilt();return;}baseline={...lastOrientation};}const a=(screen.orientation?.angle??window.orientation??0)*Math.PI/180,dx=e.gamma-baseline.gamma,dy=((e.beta-baseline.beta+540)%360)-180;smoothX=.5*smoothX+.5*(dx*Math.cos(a)+dy*Math.sin(a));smoothY=.5*smoothY+.5*(dy*Math.cos(a)-dx*Math.sin(a));corner=selectCorner(smoothX,smoothY,corner);gateDrums();}
 window.addEventListener('deviceorientation',orient);
 $('motion').onclick=async()=>{if(enabled){enabled=false;corner=-1;gateDrums();$('motion').textContent='开启倾斜鼓机';return}if(!ready){$('status').textContent='先开启声音，再开启倾斜鼓机。';return}try{if(!window.isSecureContext)throw Error('倾斜控制需要 HTTPS，请打开 GitHub Pages 链接。');if(!window.DeviceOrientationEvent)throw Error('此设备不支持方向传感器。');if(typeof DeviceOrientationEvent.requestPermission==='function'&&await DeviceOrientationEvent.requestPermission()!=='granted')throw Error('未获运动权限；请在 Safari 中允许访问。');initDrums();enabled=true;baseline=null;lastOrientation=null;smoothX=smoothY=0;$('motion').textContent='关闭倾斜鼓机';$('status').textContent='每次按下自动设为中心，按住后向四个角轻倾，X/Y 各约 6° 即触发。';setTimeout(()=>{if(enabled&&!lastOrientation)$('status').textContent='尚未收到传感器数据，请检查 Safari 运动权限。'},3000);}catch(e){$('status').textContent=e.message}};
@@ -40,7 +42,7 @@ pad.addEventListener('pointerdown',()=>{if(pointer===null||!enabled)return;basel
 
 // Visual orientation monitor; sensor values are relative to the current touch baseline.
 const tilt=document.createElement('div');tilt.id='tilt';tilt.style.cssText='position:absolute;right:10px;top:10px;width:126px;height:126px;pointer-events:none;background:#ffffffc9;border:2px solid #191919;border-radius:50%;overflow:hidden';
-tilt.innerHTML='<svg viewBox="0 0 120 120" width="100%" height="100%" aria-label="实时倾斜仪"><path d="M60 0V120M0 60H120" stroke="#888"/><circle cx="60" cy="60" r="18" fill="none" stroke="#777" stroke-dasharray="3 3"/><g font-family="Arial" font-size="10" text-anchor="middle"><text x="30" y="30">Pocket</text><text x="90" y="30">Sync</text><text x="30" y="97">Ghost</text><text x="90" y="97">Broken</text></g><circle cx="60" cy="60" r="3" fill="#191919"/><circle id="tilt-ball" cx="60" cy="60" r="7" fill="#259fe9" stroke="#191919" stroke-width="2"/></svg>';
+tilt.innerHTML='<svg viewBox="0 0 120 120" width="100%" height="100%" aria-label="实时倾斜仪"><path d="M60 0V120M0 60H120" stroke="#888"/><circle cx="60" cy="60" r="18" fill="none" stroke="#777" stroke-dasharray="3 3"/><g font-family="Arial" font-size="10" text-anchor="middle"><text x="30" y="30">Main</text><text x="90" y="30">Open</text><text x="30" y="97">Light</text><text x="90" y="97">Fill</text></g><circle cx="60" cy="60" r="3" fill="#191919"/><circle id="tilt-ball" cx="60" cy="60" r="7" fill="#259fe9" stroke="#191919" stroke-width="2"/></svg>';
 pad.append(tilt);const tiltText=document.createElement('span');tiltText.id='tilt-text';tiltText.style.cssText='font-size:14px';motionBar.append(tiltText);
 function renderTilt(){if(!$('tilt-ball'))return;const x=enabled?smoothX:0,y=enabled?smoothY:0,scale=48/Math.max(18,Math.hypot(x,y));$('tilt-ball').setAttribute('cx',60+x*scale);$('tilt-ball').setAttribute('cy',60+y*scale);$('tilt-ball').setAttribute('fill',enabled&&pointer!==null&&corner>=0?'#ff7851':'#259fe9');$('tilt-text').textContent=!enabled?'倾斜仪未开启':!baseline?'按下设定中心':`X ${Math.round(x)}° / Y ${Math.round(y)}°`;}
 renderTilt();
@@ -62,7 +64,9 @@ launch.onclick=async()=>{
  if(!ready)throw Error($('status').textContent);
  const result=await permission;
  if(result==='granted'){initDrums();enabled=true;baseline=null;lastOrientation=null;smoothX=smoothY=0;}
- $('status').textContent=result==='granted'?'150 BPM · 8拍 · 按下校准，倾斜切换鼓点':'150 BPM · 8拍 · 运动权限不可用，仍可触控和弦';
+ $('status').textContent=result==='granted'?'114 BPM · 8拍 · 按下校准，倾斜切换鼓点':'114 BPM · 8拍 · 运动权限不可用，仍可触控和弦';
  launch.remove();
  }catch(e){$('status').textContent=e.message;launch.disabled=false;launch.textContent='轻触重试';}
 };
+
+$('name').textContent=chords[0][0];
