@@ -129,3 +129,7 @@ placeWahCenter();
 window.addEventListener('resize',placeWahCenter);
 window.visualViewport?.addEventListener('resize',placeWahCenter);
 window.visualViewport?.addEventListener('scroll',placeWahCenter);
+
+document.querySelector('main').addEventListener('contextmenu',event=>event.preventDefault());
+document.querySelector('main').addEventListener('selectstart',event=>event.preventDefault());
+document.querySelector('main').addEventListener('dragstart',event=>event.preventDefault());
