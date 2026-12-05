@@ -2,7 +2,7 @@ const chords=[['E♭m9',['Eb3','Gb3','Bb3','Db4','F4']],['G♭/A♭',['Ab2','Gb3
 const $=id=>document.getElementById(id),pad=$('pad');let synth,filter,gain,guitarGate,pickNoise,ready=false,pointer=null,current=-1;
 chords.forEach(([name])=>{const el=document.createElement('div');el.className='chord';el.textContent=name;$('columns').append(el)});
 $('start').onclick=async()=>{try{if(!window.Tone)throw Error('音频库加载失败，请检查网络后刷新。');await Tone.start();if(!synth){const limiter=new Tone.Limiter(-3).toDestination();gain=new Tone.Volume(+$('volume').value).connect(limiter);filter=new Tone.Filter({frequency:900,type:'lowpass',Q:4,rolloff:-24}).connect(gain);guitarGate=new Tone.Gain(1).connect(filter);const body=new Tone.Filter({frequency:180,type:'highpass'}).connect(guitarGate);synth=new Tone.PolySynth(Tone.Synth,{oscillator:{type:'custom',partials:[1,.65,.32,.18,.12,.07]},envelope:{attack:.0015,decay:.065,sustain:0,release:.018},volume:-3}).connect(body);const pickFilter=new Tone.Filter(2400,'highpass').connect(guitarGate);pickNoise=new Tone.NoiseSynth({noise:{type:'white'},envelope:{attack:.001,decay:.018,sustain:0,release:.012},volume:-30}).connect(pickFilter);}ready=true;$('start').textContent='声音已开启';$('status').textContent='按住演奏 · 松手停止 · 向上增加哇音';}catch(e){$('status').textContent=e.message;}};
-function move(e){const r=pad.getBoundingClientRect(),x=Math.max(0,Math.min(r.width,e.clientX-r.left)),y=Math.max(0,Math.min(r.height,e.clientY-r.top)),i=Math.min(6,Math.floor(x/r.width*7)),w=1-y/r.height;filter.frequency.rampTo(220*Math.pow(16,w),.04);filter.Q.rampTo(1+w*7,.04);if(i!==current){synth.releaseAll();if(current<0)strumChord(chords[i][1]);current=i;}[...$('columns').children].forEach((el,n)=>el.classList.toggle('active',n===i));$('name').textContent=chords[i][0];$('wah').textContent=`WAH ${Math.round(w*100)}%`;$('dot').style.cssText=`display:block;left:${x}px;top:${y}px`;}
+function move(e){const r=pad.getBoundingClientRect(),x=Math.max(0,Math.min(r.width,e.clientX-r.left)),y=Math.max(0,Math.min(r.height,e.clientY-r.top)),i=Math.min(6,Math.floor(x/r.width*7)),w=screenWah(e.clientY);filter.frequency.rampTo(900*Math.pow(4,w),.04);filter.Q.rampTo(4,.04);if(i!==current){synth.releaseAll();if(current<0)strumChord(chords[i][1]);current=i;}[...$('columns').children].forEach((el,n)=>el.classList.toggle('active',n===i));$('name').textContent=chords[i][0];$('wah').textContent=`WAH ${w>0?'+':''}${Math.round(w*100)}%`;$('dot').style.cssText=`display:block;left:${x}px;top:${y}px`;}
 pad.onpointerdown=e=>{if(!ready){$('status').textContent='请先点击「开启声音」。';return}if(pointer!==null)return;pointer=e.pointerId;pad.setPointerCapture(pointer);move(e)};pad.onpointermove=e=>{if(e.pointerId===pointer)move(e)};
 function stop(){guitarGate?.gain.rampTo(0,.015);synth?.releaseAll();pointer=null;current=-1;$('dot').style.display='none';[...$('columns').children].forEach(el=>el.classList.remove('active'));}pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=stop;window.onblur=stop;document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});$('volume').oninput=e=>gain?.volume.rampTo(+e.target.value,.05);
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else $('status').textContent='iPhone：在 Safari 分享菜单中选择「添加到主屏幕」，再从主屏幕打开。';}catch{$('status').textContent='请使用 Safari 分享菜单「添加到主屏幕」后打开，或横屏演奏。'}};
@@ -109,3 +109,23 @@ pad.addEventListener('pointerdown',e=>{if(ready&&pointer===e.pointerId)startGuit
 for(const event of ['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(event,stopGuitarRhythm);
 window.addEventListener('blur',stopGuitarRhythm);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopGuitarRhythm()});
+
+function screenWah(clientY){
+ const viewport=window.visualViewport;
+ const top=viewport?.offsetTop??0;
+ const height=viewport?.height??window.innerHeight;
+ return Math.max(-1,Math.min(1,1-2*(clientY-top)/height));
+}
+$('wah').textContent='WAH 0%';
+const centerLine=document.createElement('div');
+centerLine.style.cssText='position:absolute;left:0;right:0;border-top:1px dashed #19191955;pointer-events:none';
+pad.append(centerLine);
+function placeWahCenter(){
+ const viewport=window.visualViewport;
+ const center=(viewport?.offsetTop??0)+(viewport?.height??window.innerHeight)/2;
+ centerLine.style.top=(center-pad.getBoundingClientRect().top)+'px';
+}
+placeWahCenter();
+window.addEventListener('resize',placeWahCenter);
+window.visualViewport?.addEventListener('resize',placeWahCenter);
+window.visualViewport?.addEventListener('scroll',placeWahCenter);
